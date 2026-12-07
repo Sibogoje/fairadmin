@@ -1,8 +1,12 @@
 <?php
 require_once __DIR__ . '/../scripts/bootstrap.php';
+session_start();
+require_once __DIR__ . '/../scripts/access_control.php';
+access_control_require_endpoint(['/transactions/othertransactions.php']);
 require_once '../scripts/connection.php';
 set_time_limit(0);
 require_once __DIR__ . '/../scripts/audit.php';
+require_once __DIR__ . '/../scripts/balance_guard.php';
 if(count($_POST)>0){
 $amount = $_POST['amount'];
 $type = $_POST['type'];
@@ -12,8 +16,8 @@ $TransactionDate = date("Y-m-d");
 $TransactionTypeID = 10;
 $Details = "Reversal";
 
-$stmt = $conn->prepare("SELECT `StartingBalance`, `NewBalance` FROM `balances` where `memberID`='$member' ");
-//$stmt->bind_param("ssss", $id, $d1, $d2, $active);
+$stmt = $conn->prepare("SELECT `StartingBalance`, `NewBalance` FROM `balances` where `memberID`=? ");
+$stmt->bind_param("s", $member);
 $stmt->execute();
 $result = $stmt->get_result();
 
@@ -21,6 +25,11 @@ if ($result->num_rows > 0) {
 while($row = $result->fetch_assoc()) {
 	$StartingBalance = $row['StartingBalance'];	
 	$NewBalance = $row['NewBalance'];	
+	// Debit reversals are not allowed on accounts at zero or below; credit reversals (money back in) are.
+	if ($type != 1 && !balance_guard_has_funds($NewBalance)) {
+		echo json_encode(array('statusCode'=>201, 'rerror'=>balance_guard_message('Debit reversal of ' . $amount, (string)$member, $NewBalance)));
+		exit;
+	}
 $newest =0;	
 	$Credit = 3;	
 	if ($type == 1){

@@ -5,6 +5,8 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 session_start();
+require_once __DIR__ . '/../scripts/access_control.php';
+access_control_require_endpoint(['/transactions/adjustment.php']);
 require_once '../scripts/connection.php';
 require_once __DIR__ . '/../scripts/audit.php';
 header('Content-Type: application/json');

@@ -5,6 +5,7 @@ require_once __DIR__ . '/../scripts/access_control.php';
 access_control_require_endpoint(['/transactions/adhoc.php']);
 require_once '../scripts/connection.php';
 require_once __DIR__ . '/../scripts/audit.php';
+require_once __DIR__ . '/../scripts/balance_guard.php';
 if(count($_POST)>0){
 $rr = $_POST['id'];
 /////////////retrieve adhoc record for corresponding adhoc id ///////////////////////////////////
@@ -34,6 +35,15 @@ if ($result->num_rows > 0) {
             while($rowb = $resultb->fetch_assoc()) {
                 $prebalance = $rowb['NewBalance'];
                 $newb = $prebalance - $AdHocPayment;
+
+                // No transactions on accounts at zero or below.
+                if (!balance_guard_has_funds($prebalance)) {
+                    echo json_encode(array(
+                        'statusCode' => 201,
+                        'datas' => balance_guard_message('Adhoc payment of ' . $AdHocPayment, (string)$MemberID, $prebalance)
+                    ));
+                    exit;
+                }
 
                 // Check if prebalance is less than 0
                 if ($newb < 0) {

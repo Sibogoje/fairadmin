@@ -2,11 +2,10 @@
 <?php
 require_once __DIR__ . '/../scripts/bootstrap.php';
 session_start();
-if (!isset($_SESSION['zid'])) {
-    echo json_encode(['statusCode' => 401, 'datas' => 'Unauthorized']);
-    exit;
-}
+require_once __DIR__ . '/../scripts/access_control.php';
+access_control_require_endpoint(['/transactions/adhoc.php']);
 require_once '../scripts/connection.php';
+require_once __DIR__ . '/../scripts/balance_guard.php';
 
 $stmt = $conn->prepare("SELECT * FROM tbltempadhocpayments order by adhocPaymentID ASC");
 $stmt->execute();
@@ -35,6 +34,12 @@ while ($row = $result->fetch_assoc()) {
         while($rowb = $resultb->fetch_assoc()) {
             $prebalance = $rowb['NewBalance'];
             $newb = $prebalance - $AdHocPayment;
+            // No transactions on accounts at zero or below (left staged).
+            if (!balance_guard_has_funds($prebalance)) {
+                $fail++;
+                $messages[] = balance_guard_message("Adhoc payment of $AdHocPayment", (string)$MemberID, $prebalance);
+                continue;
+            }
             if ($newb < 0) {
                 $fail++;
                 $messages[] = "Adhoc Payment for Member = $MemberID of $AdHocPayment was Not Successful due to insufficient balance";

@@ -5,6 +5,7 @@ require_once __DIR__ . '/../scripts/access_control.php';
 access_control_require_endpoint(['/transactions/scheduled.php']);
 require_once '../scripts/connection.php';
 require_once __DIR__ . '/../scripts/audit.php';
+require_once __DIR__ . '/../scripts/balance_guard.php';
 if(count($_POST)>0){
 	$rr = "0";
 	$val = 0;
@@ -17,6 +18,9 @@ if(count($_POST)>0){
 	$stmt->execute();
 	$result = $stmt->get_result();
 	if ($result->num_rows > 0) {
+		$postedCount = 0;
+		$failedCount = 0;
+		$skippedEmpty = [];
 		while($row = $result->fetch_assoc()) {
 			$MemberNo = $row['MemberID'];
 			// Use the picked date for all transactions
@@ -24,6 +28,13 @@ if(count($_POST)>0){
 			$FixedPaymentAmount = $row['FixedPaymentAmount'];
 			$TransactionPercent = $row['TransactionPercent'];
 			$prevbalance = $row['balance'];
+
+			// No transactions on accounts at zero or below.
+			if (!balance_guard_has_funds($prevbalance)) {
+				$skippedEmpty[] = $MemberNo;
+				audit_trail_log($conn, 'scheduled_skip_no_funds', balance_guard_message('Scheduled payment of ' . $FixedPaymentAmount, (string)$MemberNo, $prevbalance));
+				continue;
+			}
 
 
 $Details = "Regular Payments";
@@ -98,26 +109,28 @@ if($insertnew->execute()){
 	);
 	$insertnew->execute();
 	audit_trail_log($conn, 'scheduled_fee_post', 'Posted scheduled transaction fee for member ' . $MemberNo . ' amount ' . $transactionfee);
+	$postedCount++;
 
 
 
 }else{
-
-	$response = array(
-		'statusCode'=>201,
-		'datas'=>"Error: Scheduled Payments were no Succesful"
-		);
-	echo json_encode($response);
-
+	$failedCount++;
 }
 
 
 
 
+}
+$message = "Scheduled payments posted for {$postedCount} members.";
+if ($skippedEmpty) {
+	$message .= ' ' . count($skippedEmpty) . ' members were skipped because their balance is zero or less (member IDs: ' . implode(', ', $skippedEmpty) . ').';
+}
+if ($failedCount > 0) {
+	$message .= " {$failedCount} payments could not be saved; please check them.";
 }
 $response = array(
-	'statusCode'=>200,
-	'datas'=>"Success: Scheduled Payments were successful"
+	'statusCode'=>($postedCount > 0 && $failedCount === 0) ? 200 : 201,
+	'datas'=>($postedCount > 0 && $failedCount === 0 ? 'Success: ' : 'Error: ') . $message
 	);
 echo json_encode($response);
 

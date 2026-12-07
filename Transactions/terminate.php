@@ -7,19 +7,25 @@ if(isset($_SESSION['zid']))
 $gg = $_SESSION['user'];
 require_once '../scripts/connection.php';
 require_once __DIR__ . '/../scripts/audit.php';
+require_once __DIR__ . '/../scripts/access_control.php';
+require_once __DIR__ . '/../scripts/balance_guard.php';
 //$ids=$_POST['id'];
 //$ids = $_REQUEST['id'];
 
 ////////insert new 
 
 if (isset($_POST['submit'])){
+  if (!access_control_is_allowed($_SESSION['role'] ?? '', '/transactions/terminate.php')) {
+    access_control_forbidden();
+  }
 	
   $MemberID = $_POST['MemberID']; 
   $PaymentDate = $_POST['PaymentDate'];
   $Details = $_POST['Details'];
   $Comments = $_POST['Comments'];
   $Credit = '';
-  $stmt = $conn->prepare("SELECT balance, TerminationFeePercent FROM `member_fees`WHERE MemberID = '$MemberID' ");
+  $stmt = $conn->prepare("SELECT balance, TerminationFeePercent FROM `member_fees` WHERE MemberID = ? ");
+  $stmt->bind_param("s", $MemberID);
   $stmt->execute();
   $result = $stmt->get_result();
   if ($result->num_rows > 0) {
@@ -27,6 +33,21 @@ if (isset($_POST['submit'])){
   while($row = $result->fetch_assoc()) {
 $balance  = $row['balance'];
 $percent  = $row['TerminationFeePercent'];
+
+// No transactions on accounts at zero or below: no termination fee or final
+// payout rows are posted, the member is only marked as terminated.
+if (!balance_guard_has_funds($balance)) {
+    $update = $conn->prepare("UPDATE tblmembers SET `Terminated` = '1' WHERE MemberID=? ");
+    $update->bind_param("s", $MemberID);
+    $update->execute();
+    audit_trail_log($conn, 'member_terminate', 'Terminated member ' . $MemberID . ' with no transactions posted (balance ' . $balance . ')');
+    $msg = 'The member was terminated. No termination fee or final transaction was posted because the balance is R'
+        . number_format((float)$balance, 2, '.', ',') . ' (zero or less).';
+    echo "<script> alert(" . json_encode($msg) . ");
+window.location.href='terminate.php';
+</script>";
+    continue;
+}
 
 $Amount = ($percent/100) * $balance;
 $newbalance = $balance - $Amount;
