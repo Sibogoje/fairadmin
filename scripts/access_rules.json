@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-02-15T12:00:00+00:00",
-  "updated_by": "system-normalized",
+  "updated_at": "2026-12-08T00:00:00+00:00",
+  "updated_by": "Reports Viewer: all reports",
   "permissions": {
     "reports_member_statement": [
       "admin",
@@ -13,10 +13,22 @@
       "Operations",
       "clerk"
     ],
+    "reports_all_members": [
+      "admin",
+      "Operations",
+      "clerk",
+      "Reports"
+    ],
     "fund_core": [
       "admin",
       "Operations",
       "clerk"
+    ],
+    "reports_fund": [
+      "admin",
+      "Operations",
+      "clerk",
+      "Reports"
     ],
     "files_module": [
       "admin",
@@ -26,7 +38,8 @@
     "reports_core": [
       "admin",
       "Operations",
-      "clerk"
+      "clerk",
+      "Reports"
     ],
     "transactions_client_requests": [
       "admin",
@@ -39,7 +52,8 @@
     ],
     "reports_ops": [
       "admin",
-      "Operations"
+      "Operations",
+      "Reports"
     ],
     "transactions_accounts": [
       "admin",
@@ -47,18 +61,21 @@
     ],
     "reports_accounts": [
       "admin",
-      "Accounts"
+      "Accounts",
+      "Reports"
     ],
     "reports_cross_role": [
       "admin",
       "Operations",
-      "Accounts"
+      "Accounts",
+      "Reports"
     ],
     "admin_only_core": [
       "admin"
     ],
     "admin_only_reports": [
-      "admin"
+      "admin",
+      "Reports"
     ],
     "admin_only_settings": [
       "admin"

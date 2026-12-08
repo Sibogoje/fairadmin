@@ -39,22 +39,37 @@ if (!function_exists('access_control_permission_definitions')) {
                 'patterns' => [
                     '#/membership/profileaccount\.php$#',
                 ],
-                'default_roles' => ['admin', 'Operations', 'clerk'],
+                'default_roles' => ['admin', 'Operations', 'clerk', 'Reports'],
             ],
             'beneficiary_core' => [
                 'label' => 'Beneficiary: Core Pages',
                 'patterns' => [
-                    '#/membership/?$#',
-                    '#/membership/(new\.php|index\.php|benlist\.php|dnew\.php|deceased\.php|newfile\.php)$#',
+                    '#/membership/(new\.php|benlist\.php|dnew\.php|deceased\.php|newfile\.php)$#',
                 ],
                 'default_roles' => ['admin', 'Operations', 'clerk'],
+            ],
+            // View-only lists, split out of the core groups so the Reports Viewer can see them.
+            'reports_all_members' => [
+                'label' => 'Reports: All Members',
+                'patterns' => [
+                    '#/membership/?$#',
+                    '#/membership/index\.php$#',
+                ],
+                'default_roles' => ['admin', 'Operations', 'clerk', 'Reports'],
             ],
             'fund_core' => [
                 'label' => 'Fund: Core Pages',
                 'patterns' => [
-                    '#/(fund/fnew\.php|fund/?|fund/assets\.php|fund/fundsummary\.php|fund/enew\.php|fund/employers\.php)$#',
+                    '#/(fund/fnew\.php|fund/?|fund/enew\.php|fund/employers\.php)$#',
                 ],
                 'default_roles' => ['admin', 'Operations', 'clerk'],
+            ],
+            'reports_fund' => [
+                'label' => 'Reports: Fund Assets & Funds Summary',
+                'patterns' => [
+                    '#/(fund/assets\.php|fund/fundsummary\.php)$#',
+                ],
+                'default_roles' => ['admin', 'Operations', 'clerk', 'Reports'],
             ],
             'files_module' => [
                 'label' => 'Files Module',
@@ -68,7 +83,7 @@ if (!function_exists('access_control_permission_definitions')) {
                 'patterns' => [
                     '#/(membership/profile\.php|membership/membersummary\.php|reports/beneficiaries\.php|membership/existence\.php|membership/membermove\.php)$#',
                 ],
-                'default_roles' => ['admin', 'Operations', 'clerk'],
+                'default_roles' => ['admin', 'Operations', 'clerk', 'Reports'],
             ],
             'transactions_client_requests' => [
                 'label' => 'Transactions: Client Requests',
@@ -89,7 +104,7 @@ if (!function_exists('access_control_permission_definitions')) {
                 'patterns' => [
                     '#/(membership/consolsummary\.php|reports/funds\.php|reports/initialfees\.php|reports/payments\.php|reports/balances\.php|reports/deceased\.php)$#',
                 ],
-                'default_roles' => ['admin', 'Operations'],
+                'default_roles' => ['admin', 'Operations', 'Reports'],
             ],
             'transactions_accounts' => [
                 'label' => 'Transactions: Accounts',
@@ -103,14 +118,14 @@ if (!function_exists('access_control_permission_definitions')) {
                 'patterns' => [
                     '#/(fund/fundfeesreport\.php|reports/scheduledreport\.php)$#',
                 ],
-                'default_roles' => ['admin', 'Accounts'],
+                'default_roles' => ['admin', 'Accounts', 'Reports'],
             ],
             'reports_cross_role' => [
                 'label' => 'Reports: Cross Role',
                 'patterns' => [
                     '#/(reports/transfees\.php|reports/termination\.php|reports/capitalintroductionreport\.php|reports/adhocreport\.php)$#',
                 ],
-                'default_roles' => ['admin', 'Operations', 'Accounts'],
+                'default_roles' => ['admin', 'Operations', 'Accounts', 'Reports'],
             ],
             'admin_only_core' => [
                 'label' => 'Admin Only: Core',
@@ -120,11 +135,11 @@ if (!function_exists('access_control_permission_definitions')) {
                 'default_roles' => ['admin'],
             ],
             'admin_only_reports' => [
-                'label' => 'Admin Only: Reports',
+                'label' => 'Reports: Admin & Reports Viewer',
                 'patterns' => [
                     '#/(reports/employers\.php|reports/otherreport\.php|reports/interestreport\.php|reports/monthlyfeesreport\.php)$#',
                 ],
-                'default_roles' => ['admin'],
+                'default_roles' => ['admin', 'Reports'],
             ],
             'admin_only_settings' => [
                 'label' => 'Admin Only: Settings & Users',

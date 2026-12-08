@@ -113,6 +113,9 @@ include '../header.php'; ?>
                 <tbody>
 				<?php
 require_once __DIR__ . '/../scripts/bootstrap.php';
+// The edit/deceased/next-of-kin/guardian/files pages are not open to every
+// role (e.g. Reports Viewer), so only show those buttons to roles that can use them.
+$canOpenMemberPages = access_control_is_allowed($_SESSION['role'] ?? '', '/membership/edit.php');
 $stmt = $conn->prepare("SELECT * FROM `mbr_list` ");
 
 $stmt->execute();
@@ -159,6 +162,7 @@ echo $row['NewBalance']; ?></td>
 require_once __DIR__ . '/../scripts/bootstrap.php';
 echo $row['Terminated']; ?></td>
 					<td>
+<?php if ($canOpenMemberPages): ?>
 			<button type="button" data-link="edit.php?id=<?php
 require_once __DIR__ . '/../scripts/bootstrap.php';
 echo $row['MemberNo']; ?>" class="btn btn-outline-primary edit"  title="Edit" data-id="<?php
@@ -184,6 +188,7 @@ require_once __DIR__ . '/../scripts/bootstrap.php';
 echo $row['MemberNo']; ?>" class="btn btn-outline-success gedit"  title="Files" data-id="<?php
 require_once __DIR__ . '/../scripts/bootstrap.php';
 echo $row['MemberNo']; ?>"><i class="bi bi-archive-fill"></i></button>
+<?php endif; ?>
               
 					</td>
                   </tr>
