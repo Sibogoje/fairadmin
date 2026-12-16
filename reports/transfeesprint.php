@@ -1,8 +1,11 @@
-
 <?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-require_once '../scripts/connection.php';
-$ii = $_POST['MemberID'];
+require_once __DIR__ . '/transfees_data.php';
+transfees_require_access();
+
+$rows = transfees_rows($conn, $_POST);
+$d1 = (string)($_POST['date1'] ?? '');
+$d2 = (string)($_POST['date2'] ?? '');
+$h = static function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); };
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -10,9 +13,7 @@ $ii = $_POST['MemberID'];
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <title><?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo $ii;?> Initial Fees Print</title></title>
+    <title>Transaction Fees Print</title>
  
 	 <script src="http://code.jquery.com/jquery-1.11.1.min.js"></script>
 
@@ -131,155 +132,53 @@ td {
                    	
 					</thead>
 					
-			<?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-$ii = $_POST['single'];
-	 $d1=$_POST['date1'];
-	 $d2=$_POST['date2'];
-
-
-
-foreach ($ii as $a){
-$mntharray[] = $a;
-}
-$mntharray1 = json_encode($mntharray);
-$mntharray2 =  str_replace( array('[',']') , ''  , $mntharray1 );
-
-//echo $mntharray1;
-$name = array($mntharray2);
-
-if (in_array("all", $mntharray)){
- // echo $mntharray2;
-  //console("HHHH");
-   $choose = "`transfees` WHERE DATE(Transactiodate) BETWEEN '$d1'  AND '$d2'  ORDER BY Transactiodate DESC";  
-}else{
-  
- $choose = "`transfees` WHERE `MemberNo` IN ({$mntharray2}) AND DATE(Transactiodate) BETWEEN '$d1'  AND '$d2'  ORDER BY Transactiodate DESC";   
-}
-
-
-
-
-
-if(count($_POST)>0){
-$stmt12 = $conn->prepare("SELECT MemberNo, Name, Surname, Transactiodate, Amount FROM ".$choose);
-						$stmt12->execute();
-						$result12 = $stmt12->get_result();
-						if ($result12->num_rows > 0) {
-						  // output data of each row
-						 ?>
-						 <div class="table-responsive">
-		<table class="table datatable responsive"  id="free" style="margin-top: 20px; width: 100%; text-align: left;">
+<?php if ($rows): ?>
+		<div class="table-responsive">
+		<table class="table datatable responsive" id="free" style="margin-top: 20px; width: 100%; text-align: left;">
 			<thead>
-			    <tr>
-			        <br>
+			    <tr style="border: 0px;">
+			        <td colspan="4" style="border: 0px; padding: 0mm 0mm 0mm 10mm;">
+			        <h2><span style="text-align: left;">TRANSACTION FEES</span></h2>
+			        </td>
+			        <td colspan="3" style="border: 0px; padding: 0mm 10mm 0mm 0mm; text-align: right;">
+			        <span style="font-size: 12px;">Period: <?= $h($d1 . ' - ' . $d2) ?></span>
+			        </td>
 			    </tr>
-			    <TR style="border: 0px;">
-			        <td colspan="4"  style="border: 0px; padding: 0mm 0mm 0mm 10mm;">
-			        <H2><span style="text-align: left;">TRANSACTION FEES</span> </H2>
-			    </td>
-			        <td colspan="3"  style="border: 0px; padding: 0mm 10mm 0mm 0mm; text-align: right;">
-			        <span style=" font-size: 12px;">Period: <?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo $d1." - ".$d2; ?></span></H2>
-			    </td>
-			    </TR>
-			   
-                  <tr>
-                     
+                <tr>
                     <th scope="col">Member No</th>
-                    <th scope="col">Name </th>
+                    <th scope="col">Name</th>
                     <th scope="col">Surname</th>
-                   <th scope="col">Fees Date</th>
-					<th scope="col">Amount</th>
-
-                  </tr>
-                </thead>
-                <tbody style="margin-top: 20mm;">
-				
-          
- <?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-$count = 1;
-						while($row12 = $result12->fetch_assoc()) {
-						
-?>	
-
-<tr>
-                    
-                    <th scope="row"><?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo $row12['MemberNo']; ?></th>
-                    <th scope="row"><?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo $row12['Name'];?></th>
-                    <th><?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo $row12['Surname']; ?></th>
-                   <td><?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo $row12['Transactiodate']; ?></td>
-                    <td><?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo  number_format($row12['Amount'], 2);  ?></td>
-
-				
-                  </tr>
-                  
-                  
-				   
-<?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-$count++;
-			$AMOUNT = $AMOUNT + $row12['Amount'];
-			
-			}
-						?>
-						</tbody>
-						 </table>
-						 <h3 style="text-align: right;">Total Initial Fees: E <?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-echo number_format($AMOUNT, 2) ?></h3>
-						 </div>
-						<?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-} else {
-						  echo "No Data Found";
-
-
-
-						} 
-?>
-  <script src="../assets/vendor/simple-datatables/simple-datatables.js"></script>
-
-<?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-} else {
-  header('location: ./');
-}
-			
-			
-			?>
+                    <th scope="col">Fees Date</th>
+                    <th scope="col">Fee For</th>
+                    <th scope="col">Details / Comments</th>
+                    <th scope="col">Amount</th>
+                </tr>
+            </thead>
+            <tbody style="margin-top: 20mm;">
+<?php $total = 0.0; foreach ($rows as $r): $total += (float)$r['Amount']; ?>
+                <tr>
+                    <th scope="row"><?= $h($r['MemberNo']) ?></th>
+                    <th scope="row"><?= $h($r['Name']) ?></th>
+                    <th><?= $h($r['Surname']) ?></th>
+                    <td><?= $h($r['TransactionDate']) ?></td>
+                    <td><?= $h(transfees_linked_label($r)) ?></td>
+                    <td><?= $h($r['Comments']) ?></td>
+                    <td><?= number_format((float)$r['Amount'], 2) ?></td>
+                </tr>
+<?php endforeach; ?>
+            </tbody>
+		</table>
+		<h3 style="text-align: right;">Total Transaction Fees: E <?= number_format($total, 2) ?></h3>
+		</div>
+<?php else: ?>
+		No Data Found
+<?php endif; ?>
 			</table>
-					
-<?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-?>
-  <script src="../assets/vendor/simple-datatables/simple-datatables.js"></script>
-
-<?php
-require_once __DIR__ . '/../scripts/bootstrap.php';
-?>
 
 <script type="text/javascript">
-
 $(document).ready(function () {
     window.print();
 });
-
-</script>	
+</script>
 </body>
-
 </html>
-
-
