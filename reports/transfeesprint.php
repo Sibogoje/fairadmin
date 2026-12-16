@@ -1,184 +1,150 @@
 <?php
+// Transaction Fees report as a PDF file, built on the server with FPDF
+// (mobile/fpdf) and sent as a download.
 require_once __DIR__ . '/transfees_data.php';
 transfees_require_access();
+require_once __DIR__ . '/../mobile/fpdf/fpdf.php';
 
 $rows = transfees_rows($conn, $_POST);
 $d1 = (string)($_POST['date1'] ?? '');
 $d2 = (string)($_POST['date2'] ?? '');
-$h = static function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); };
-?>
-<!DOCTYPE html>
-<html lang="en">
 
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <title>Transaction Fees Print</title>
- 
-	 <script src="http://code.jquery.com/jquery-1.11.1.min.js"></script>
-
-    <link rel="stylesheet" href="assets/bootstrap/css/bootstrap.min.css">
-	
-
-   <link href="assets/bootstrap/css/bootstrap.min.css" rel="stylesheet" id="bootstrap-css">
-<script src="assets/bootstrap/js/bootstrap.min.js"></script>
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-
-<style>
-
-
-
-footer {
-  font-size: 14px;
-  color: black;
-  text-align: left;
+/** FPDF's built-in fonts use Windows-1252, not UTF-8. */
+function transfees_pdf_text($value): string
+{
+    $text = (string)$value;
+    $converted = @iconv('UTF-8', 'windows-1252//TRANSLIT', $text);
+    return $converted === false ? $text : $converted;
 }
 
-@page {
-  size: A4;
-  margin: 17mm 17mm 17mm 17mm;
-  padding: 15px;
- 
-}
+class TransFeesPdf extends FPDF
+{
+    public $period = '';
+    public $columns = [];   // [title, width, align]
 
-@media print {
-    
-
-  footer {
-    position: fixed;
-    bottom: 0;
-    display: flex;
-align-items: left;
-justify-content: left;
-
-  }
-
-  .content-block, p {
-    page-break-inside: avoid;
-  }
-
-  html, body {
-    width: 210mm;
-    height: 297mm;
-    font-size: 16px;
-  }
-}
-
-@media print {
-@page {
-           margin-top: 0;
-           margin-bottom: 0;
-         }
-         body  {
-           padding-top: 72px;
-           padding-bottom: 72px ;
-         }
-
+    public function Header()
+    {
+        if ($this->PageNo() === 1) {
+            $this->Image(__DIR__ . '/header.PNG', 10, 8, $this->GetPageWidth() - 20);
+            $this->SetY(8 + ($this->GetPageWidth() - 20) * 170 / 1220 + 4);
+            $this->SetFont('Helvetica', 'B', 15);
+            $this->Cell(0, 8, 'TRANSACTION FEES', 0, 0, 'L');
+            $this->SetFont('Helvetica', '', 9);
+            $this->Cell(0, 8, 'Period: ' . $this->period, 0, 1, 'R');
+            $this->Ln(2);
         }
-#bottom {
-   
- display: flex;
-align-items: left;
-justify-content: left;
-}
-td {
-
-  
-}
-
-
-
-@media print
-{
-    html
-    {
-		font-size: 17px;
-       
+        $this->tableHeader();
     }
-    
-    table, th, td {
-  border: 1px solid black;
-  border-collapse: collapse;
-  padding: 9px;
-  font-size: 14;
-  font-family:'Arial';
 
-}
-   
-}
-
-@media print
-{
-    html
+    public function Footer()
     {
-        zoom: 90%;
+        $this->SetY(-12);
+        $this->SetFont('Helvetica', '', 8);
+        $this->SetTextColor(100);
+        $this->Cell(0, 6, 'Generated ' . session_guard_now()->format('d M Y H:i'), 0, 0, 'L');
+        $this->Cell(0, 6, 'Page ' . $this->PageNo() . ' of {nb}', 0, 0, 'R');
+        $this->SetTextColor(0);
+    }
+
+    public function tableHeader()
+    {
+        $this->SetFont('Helvetica', 'B', 9);
+        $this->SetFillColor(240, 173, 78);
+        foreach ($this->columns as [$title, $w]) {
+            $this->Cell($w, 7, $title, 1, 0, 'L', true);
+        }
+        $this->Ln();
+        $this->SetFont('Helvetica', '', 8.5);
+    }
+
+    /** Number of lines a MultiCell of width $w needs for $txt. */
+    public function lineCount(float $w, string $txt): int
+    {
+        $cw = $this->CurrentFont['cw'];
+        $wmax = ($w - 2 * $this->cMargin) * 1000 / $this->FontSize;
+        $lines = 1;
+        $lineWidth = 0;
+        $lastSpaceWidth = -1;
+        foreach (str_split(str_replace("\r", '', $txt)) as $c) {
+            if ($c === "\n") {
+                $lines++; $lineWidth = 0; $lastSpaceWidth = -1;
+                continue;
+            }
+            $lineWidth += $cw[$c] ?? 500;
+            if ($c === ' ') {
+                $lastSpaceWidth = $lineWidth;
+            }
+            if ($lineWidth > $wmax) {
+                $lines++;
+                $lineWidth = $lastSpaceWidth >= 0 ? $lineWidth - $lastSpaceWidth : $cw[$c] ?? 500;
+                $lastSpaceWidth = -1;
+            }
+        }
+        return $lines;
+    }
+
+    /** One table row; cells wrap and the row grows to the tallest cell. */
+    public function row(array $cells)
+    {
+        $lineH = 4.5;
+        $lines = 1;
+        foreach ($this->columns as $i => [, $w]) {
+            $lines = max($lines, $this->lineCount($w, $cells[$i]));
+        }
+        $h = $lines * $lineH + 1.5;
+        if ($this->GetY() + $h > $this->PageBreakTrigger) {
+            $this->AddPage($this->CurOrientation);
+        }
+        $x = $this->GetX();
+        $y = $this->GetY();
+        foreach ($this->columns as $i => [, $w, $align]) {
+            $this->Rect($x, $y, $w, $h);
+            $this->SetXY($x, $y + 0.75);
+            $this->MultiCell($w, $lineH, $cells[$i], 0, $align);
+            $x += $w;
+        }
+        $this->SetXY($this->lMargin, $y + $h);
     }
 }
 
-</style>
+$pdf = new TransFeesPdf('L', 'mm', 'A4');
+$pdf->period = $d1 . ' - ' . $d2;
+$pdf->columns = [
+    ['Member No', 24, 'L'],
+    ['Name', 40, 'L'],
+    ['Surname', 32, 'L'],
+    ['Fees Date', 22, 'L'],
+    ['Fee For', 52, 'L'],
+    ['Details / Comments', 83, 'L'],
+    ['Amount', 24, 'R'],
+];
+$pdf->SetTitle('Transaction Fees ' . $pdf->period);
+$pdf->SetAuthor('Fairlife');
+$pdf->AliasNbPages();
+$pdf->SetAutoPageBreak(true, 15);
+$pdf->AddPage();
 
-</head>
+$total = 0.0;
+foreach ($rows as $r) {
+    $total += (float)$r['Amount'];
+    $pdf->row(array_map('transfees_pdf_text', [
+        $r['MemberNo'],
+        $r['Name'],
+        $r['Surname'],
+        $r['TransactionDate'],
+        transfees_linked_label($r),
+        $r['Comments'],
+        number_format((float)$r['Amount'], 2),
+    ]));
+}
 
-<body>
+if (!$rows) {
+    $pdf->SetFont('Helvetica', 'I', 10);
+    $pdf->Cell(0, 10, 'No transaction fees found for the selected members and period.', 0, 1, 'L');
+} else {
+    $pdf->Ln(3);
+    $pdf->SetFont('Helvetica', 'B', 11);
+    $pdf->Cell(0, 7, transfees_pdf_text(count($rows) . ' fees     Total Transaction Fees: E ' . number_format($total, 2)), 0, 1, 'R');
+}
 
-
-		<table class="table datatable"  id="free" width="100%" style="text-align: left;">
-			<thead>
-                  <tr>
-                    <th scope="col" colspan="6"><img src="header.PNG" width="100%"></th>
-                   
-                    </tr>
-                   	
-					</thead>
-					
-<?php if ($rows): ?>
-		<div class="table-responsive">
-		<table class="table datatable responsive" id="free" style="margin-top: 20px; width: 100%; text-align: left;">
-			<thead>
-			    <tr style="border: 0px;">
-			        <td colspan="4" style="border: 0px; padding: 0mm 0mm 0mm 10mm;">
-			        <h2><span style="text-align: left;">TRANSACTION FEES</span></h2>
-			        </td>
-			        <td colspan="3" style="border: 0px; padding: 0mm 10mm 0mm 0mm; text-align: right;">
-			        <span style="font-size: 12px;">Period: <?= $h($d1 . ' - ' . $d2) ?></span>
-			        </td>
-			    </tr>
-                <tr>
-                    <th scope="col">Member No</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">Surname</th>
-                    <th scope="col">Fees Date</th>
-                    <th scope="col">Fee For</th>
-                    <th scope="col">Details / Comments</th>
-                    <th scope="col">Amount</th>
-                </tr>
-            </thead>
-            <tbody style="margin-top: 20mm;">
-<?php $total = 0.0; foreach ($rows as $r): $total += (float)$r['Amount']; ?>
-                <tr>
-                    <th scope="row"><?= $h($r['MemberNo']) ?></th>
-                    <th scope="row"><?= $h($r['Name']) ?></th>
-                    <th><?= $h($r['Surname']) ?></th>
-                    <td><?= $h($r['TransactionDate']) ?></td>
-                    <td><?= $h(transfees_linked_label($r)) ?></td>
-                    <td><?= $h($r['Comments']) ?></td>
-                    <td><?= number_format((float)$r['Amount'], 2) ?></td>
-                </tr>
-<?php endforeach; ?>
-            </tbody>
-		</table>
-		<h3 style="text-align: right;">Total Transaction Fees: E <?= number_format($total, 2) ?></h3>
-		</div>
-<?php else: ?>
-		No Data Found
-<?php endif; ?>
-			</table>
-
-<script type="text/javascript">
-$(document).ready(function () {
-    window.print();
-});
-</script>
-</body>
-</html>
+$pdf->Output('D', 'Transaction Fees Report ' . ($d1 ?: date('Y-m-d')) . ' to ' . ($d2 ?: date('Y-m-d')) . '.pdf');
