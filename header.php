@@ -62,6 +62,7 @@ $showReports =
   $canRoute('membership/membersummary.php') ||
   $canRoute('membership/profileaccount.php') ||
   $canRoute('reports/beneficiaries.php') ||
+  $canRoute('reports/beneficiaryinfo.php') ||
   $canRoute('membership/existence.php') ||
   $canRoute('membership/membermove.php') ||
   $canRoute('membership/consolsummary.php') ||
@@ -329,6 +330,9 @@ try {
         <?php endif; ?>
         <?php if ($canRoute('reports/beneficiaries.php')): ?>
           <li><a href="<?= app_url('reports/beneficiaries.php') ?>"><i class="bi bi-circle"></i><span>Beneficiary Report</span></a></li>
+        <?php endif; ?>
+        <?php if ($canRoute('reports/beneficiaryinfo.php')): ?>
+          <li><a href="<?= app_url('reports/beneficiaryinfo.php') ?>"><i class="bi bi-circle"></i><span>Beneficiary Information</span></a></li>
         <?php endif; ?>
         <?php if ($canRoute('membership/existence.php')): ?>
           <li><a href="<?= app_url('membership/existence.php') ?>"><i class="bi bi-circle"></i><span>Existence Certificate</span></a></li>

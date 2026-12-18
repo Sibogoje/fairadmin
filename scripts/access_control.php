@@ -85,6 +85,13 @@ if (!function_exists('access_control_permission_definitions')) {
                 ],
                 'default_roles' => ['admin', 'Operations', 'clerk', 'Reports'],
             ],
+            'reports_beneficiary_info' => [
+                'label' => 'Reports: Beneficiary Information',
+                'patterns' => [
+                    '#/reports/beneficiaryinfo\.php$#',
+                ],
+                'default_roles' => ['admin', 'Operations', 'clerk', 'Reports'],
+            ],
             'transactions_client_requests' => [
                 'label' => 'Transactions: Client Requests',
                 'patterns' => [
